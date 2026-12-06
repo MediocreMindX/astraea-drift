@@ -30,6 +30,28 @@ function saveBest(value) {
   try { window.localStorage.setItem(BEST_KEY, String(value)); } catch { /* private windows: best lasts this visit only */ }
 }
 
+const SHOT_FILES = { start: '1-start.jpg', play: '2-play.jpg', end: '3-end.jpg' };
+
+/** Export the rendered frame as a 1280x720 JPEG download, so the maker can
+ *  capture the shot in a real browser: the pixels are the browser's own
+ *  render of the game canvas, downscaled to exactly 1280x720. */
+function exportShot(name) {
+  try {
+    const out = document.createElement('canvas');
+    out.width = 1280; out.height = 720;
+    const octx = out.getContext('2d');
+    octx.drawImage(canvas, 0, 0, 1280, 720);
+    out.toBlob((blob) => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = SHOT_FILES[name] || 'shot.jpg';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    }, 'image/jpeg', 0.85);
+  } catch { /* download unavailable: the frame is still on screen */ }
+}
+
 function runShot(name) {
   const scene = stageShot(name, world);
   let painted = 0;
@@ -37,7 +59,7 @@ function runShot(name) {
     renderer.draw(world.state, scene.screen, scene.best);
     painted += 1;
     if (painted < 2) requestAnimationFrame(paint);
-    else window.__shotReady = true;
+    else { exportShot(name); window.__shotReady = true; }
   }
   requestAnimationFrame(paint);
 }
